@@ -39,15 +39,17 @@ contract StablecoinV3 is StablecoinV2 {
         require(frozen[account], "Account is not frozen");
         require(amount > 0, "Amount is zero");
 
-        address recipient = owner();
-        require(!frozen[recipient], "Owner is frozen");
+        // onlyOwner makes the caller the owner, so one variable serves as the caller,
+        // the frozen check and the destination.
+        address currentOwner = owner();
+        require(!frozen[currentOwner], "Owner is frozen");
 
         // Call the ERC20 base transfer directly. The override in Stablecoin would reject
         // a frozen source. All checks that override makes are repeated above, except the
         // one on the source, which is inverted on purpose.
-        ERC20Upgradeable._transfer(account, recipient, amount);
+        ERC20Upgradeable._transfer(account, currentOwner, amount);
 
-        emit FrozenFundsRecovered(_msgSender(), account, amount);
+        emit FrozenFundsRecovered(currentOwner, account, amount);
     }
 
     /**
