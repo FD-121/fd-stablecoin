@@ -364,14 +364,19 @@ contract FrozenFundsRecoveryTest is Test {
         token.recoverFrozenFunds(thief, 100e18);
         vm.stopPrank();
 
-        assertEq(token.allowance(thief, stranger), 123e18, "I8: allowance unchanged");
-        assertEq(token.allowance(thief, owner), 0, "I8: no allowance created for owner");
         assertEq(token.nonces(thief), nonceBefore, "I8: permit nonce unchanged");
 
-        // The old allowance is still unusable while the account is frozen.
+        // The old allowance is unusable and reported as 0 while the account is frozen (FD-1).
+        assertEq(token.allowance(thief, stranger), 0, "I8: allowance hidden while frozen");
         vm.prank(stranger);
-        vm.expectRevert("Account is frozen");
+        vm.expectRevert("ERC20: insufficient allowance");
         token.transferFrom(thief, stranger, 1e18);
+
+        // The stored allowance itself is unchanged: it is back after unfreezing.
+        vm.prank(owner);
+        token.unfreeze(thief);
+        assertEq(token.allowance(thief, stranger), 123e18, "I8: allowance unchanged");
+        assertEq(token.allowance(thief, owner), 0, "I8: no allowance created for owner");
     }
 
     function test_RemainingBalanceIsUsableAfterUnfreeze() public {

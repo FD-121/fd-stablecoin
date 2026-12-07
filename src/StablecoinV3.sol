@@ -6,7 +6,7 @@ import "./StablecoinV2.sol";
 
 /**
  * @title StablecoinV3
- * @dev Adds frozen funds recovery to StablecoinV2.
+ * @dev Adds frozen funds recovery to StablecoinV2, and stops frozen accounts from using allowances.
  *
  * Upgrade notes:
  * - No new state variables. The storage layout is identical to StablecoinV2.
@@ -48,5 +48,22 @@ contract StablecoinV3 is StablecoinV2 {
         ERC20Upgradeable._transfer(account, recipient, amount);
 
         emit FrozenFundsRecovered(_msgSender(), account, amount);
+    }
+
+    /**
+     * @dev Returns 0 while `tokenOwner` or `spender` is frozen. Otherwise see {IERC20-allowance}.
+     *
+     * `transferFrom` reads the allowance through this function, so a frozen spender cannot
+     * use any allowance, including an unlimited one. Before V3 an unlimited allowance was
+     * never reduced, so the frozen check in `_approve` was skipped and a frozen spender could
+     * still move tokens between two unfrozen accounts.
+     *
+     * The stored allowance is not changed. It applies again once both accounts are unfrozen.
+     */
+    function allowance(address tokenOwner, address spender) public view virtual override returns (uint256) {
+        if (frozen[tokenOwner] || frozen[spender]) {
+            return 0;
+        }
+        return super.allowance(tokenOwner, spender);
     }
 }
